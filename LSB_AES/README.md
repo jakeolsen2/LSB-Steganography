@@ -8,9 +8,9 @@ This is the implementation of our research paper based on <b>LSB Steganography</
 The following modules must be installed before running this system:
 
 ```sh
-pip3 install Pillow pyaes hashlib numpy Cryptodome pbkdf2 binascii
+pip3 install Pillow pyaes hashlib numpy pycryptodomex pbkdf2 binascii
 git clone https://github.com/lostmartian/Improved-LSB-Steganography.git
-python3 main.py
+python3 Improved-LSB-Steganography.git\main.py
 ```
 ## What is it all about ?
 
