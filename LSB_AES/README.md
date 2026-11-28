@@ -11,6 +11,11 @@ Clone the repository, install the dependencies, and run the program from the `LS
 git clone https://github.com/jakeolsen2/LSB-Steganography.git
 cd LSB-Steganography/LSB_AES
 pip3 install -r requirements.txt
+```
+
+Move the original photos you want to encode into the `input` folder, then run the program:
+
+```sh
 python3 main.py
 ```
 ## What is it all about ?
