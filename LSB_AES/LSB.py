@@ -6,10 +6,6 @@ from PIL import Image
 
 import PLShandler as plsh
 
-PLS = []
-img = Image.open(r"images/in1.png")
-[row, col] = img.size
-
 
 def DataListInBit(data):
     dataBits = list(format(c, '08b') for c in bytearray(data.encode('latin-1')))
@@ -17,6 +13,7 @@ def DataListInBit(data):
 
 
 def PLSgen(row, col, lenEncodedText):
+    PLS = []
     new = []
     for i in range(row * col):
         new.append(i)
@@ -25,12 +22,17 @@ def PLSgen(row, col, lenEncodedText):
         new[i], new[j] = new[j], new[i]
     for i in range(lenEncodedText * 3):
         PLS.append(new[i])
+    return PLS
+
+
+def LsbEncoding(imagePath, outputPath, plsPath, plsEncPath, encodedText, plsPassword):
+    img = Image.open(imagePath)
+    [row, col] = img.size
+
+    PLS = PLSgen(row, col, len(encodedText))
     pixelLocaterSequence = np.array(PLS)
-    np.savetxt("pls.txt", pixelLocaterSequence, delimiter="\t")
+    np.savetxt(plsPath, pixelLocaterSequence, delimiter="\t")
 
-
-def LsbEncoding(encodedText):
-    PLSgen(row, col, len(encodedText))
     dataBits = DataListInBit(encodedText)
     dr = 0
     for i in range(0, len(encodedText) * 3, 3):
@@ -59,23 +61,25 @@ def LsbEncoding(encodedText):
             newrgb = (value[0], value[1], value[2])
             img.putpixel((rr, rc), newrgb)
         dr += 1
-    img.save("images/out1.png")
-    plsPassword = input("Insert Password for pls encyption :")
+    img.save(outputPath)
+
     key = hashlib.sha256(plsPassword.encode()).digest()
-    plsh.encrypt_file(key, 'pls.txt')
+    plsh.encrypt_file(key, plsPath, plsEncPath)
+    if os.path.exists(plsPath):
+        os.remove(plsPath)
 
 
-def LsbDecoding():
-    plspassword = input("Insert Password for pls decryption :")
-    key = hashlib.sha256(plspassword.encode()).digest()
-    plsh.decrypt_file(key, 'pls.txt.enc', 'out.txt')
-    pls = np.genfromtxt('out.txt', delimiter='\t')
-    if os.path.exists("out.txt"):
-        os.remove("out.txt")
-    if os.path.exists("pls.txt.enc"):
-        os.remove("pls.txt.enc")
+def LsbDecoding(stegoPath, plsEncPath, decryptedPlsPath, plsPassword):
+    key = hashlib.sha256(plsPassword.encode()).digest()
+    plsh.decrypt_file(key, plsEncPath, decryptedPlsPath)
+    pls = np.genfromtxt(decryptedPlsPath, delimiter='\t')
+    if os.path.exists(decryptedPlsPath):
+        os.remove(decryptedPlsPath)
+
+    stegoImage = Image.open(stegoPath)
+    [row, col] = stegoImage.size
+
     decodedTextInBits = []
-    stegoImage = Image.open(r"images/out1.png")
     for i in range(0, len(pls), 3):
         ithChar = ""
         for j in range(0, 3):
