@@ -5,12 +5,18 @@ This is the implementation of our research paper based on <b>LSB Steganography</
 
 ## Development Setup
 
-The following modules must be installed before running this system:
+Clone the repository, install the dependencies, and run the program from the `LSB_AES` folder:
 
 ```sh
-pip3 install Pillow pyaes hashlib numpy pycryptodomex pbkdf2 binascii
-git clone https://github.com/lostmartian/Improved-LSB-Steganography.git
-python3 Improved-LSB-Steganography.git\main.py
+git clone https://github.com/jakeolsen2/LSB-Steganography.git
+cd LSB-Steganography/LSB_AES
+pip3 install -r requirements.txt
+```
+
+Move the original photos you want to encode into the `input` folder, then run the program:
+
+```sh
+python3 main.py
 ```
 ## What is it all about ?
 
