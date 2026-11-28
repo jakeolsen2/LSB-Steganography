@@ -3,3 +3,4 @@ pyaes
 numpy
 pycryptodomex
 pbkdf2
+psutil

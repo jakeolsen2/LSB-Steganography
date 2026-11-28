@@ -1,4 +1,7 @@
 import os
+import time as t
+
+import psutil
 
 import LSB as lsb
 import AES as Cipher
@@ -34,6 +37,10 @@ def bulkEncrypt():
 
     print(f"\nEncrypting {len(images)} image(s) from '{INPUT_DIR}'...\n")
 
+    process = psutil.Process()
+    process.cpu_percent()
+    totalTimeStart = t.perf_counter()
+
     for filename in images:
         inputPath = os.path.join(INPUT_DIR, filename)
         outputPath = os.path.join(OUTPUT_DIR, filename)
@@ -46,6 +53,9 @@ def bulkEncrypt():
         except Exception as e:
             print(f"Failed to encode {filename}: {e}")
 
+    totalTime = t.perf_counter() - totalTimeStart
+    totalCpuPercent = process.cpu_percent()
+    print(f"\nTotal: time: {totalTime:.4f}s, cpu: {totalCpuPercent:.1f}%")
     print()
 
 
@@ -59,6 +69,10 @@ def bulkDecrypt():
     aesPassword = input("Enter the password:\n")
 
     print(f"\nDecrypting {len(stegoImages)} image(s) from '{OUTPUT_DIR}'...\n")
+
+    process = psutil.Process()
+    process.cpu_percent()
+    totalTimeStart = t.perf_counter()
 
     for filename in stegoImages:
         stegoPath = os.path.join(OUTPUT_DIR, filename)
@@ -76,7 +90,9 @@ def bulkDecrypt():
         except Exception as e:
             print(f"Failed to decode {filename}: {e}")
 
-    print()
+    totalTime = t.perf_counter() - totalTimeStart
+    totalCpuPercent = process.cpu_percent()
+    print(f"\nTotal: time: {totalTime:.4f}s, cpu: {totalCpuPercent:.1f}%")
 
 
 def main():
