@@ -5,6 +5,7 @@ import psutil
 
 import LSB as lsb
 import AES as Cipher
+import Manipulate as manip
 
 INPUT_DIR = "input"
 OUTPUT_DIR = "output"
@@ -23,6 +24,16 @@ def listFiles(directory):
     )
 
 
+def chooseManipulation():
+    options = ["None"] + list(manip.MANIPULATIONS)
+    print("Choose a manipulation:")
+    for i, name in enumerate(options):
+        print(f"  {i}: {name}")
+    choice = input("Pick a number (Enter for None):\n").strip()
+    if choice.isdigit() and 0 < int(choice) < len(options):
+        return options[int(choice)]
+    return None
+
 def bulkEncrypt():
     images = listFiles(INPUT_DIR)
     if not images:
@@ -33,6 +44,7 @@ def bulkEncrypt():
     aesPassword = input("Password:\n")
     plsPassword = input("Insert password for PLS encryption:\n")
 
+    manipulation = chooseManipulation()
     encodedMessage = Cipher.encrypt(secretMessage, aesPassword)
 
     print(f"\nEncrypting {len(images)} image(s) from '{INPUT_DIR}'...\n")
@@ -48,7 +60,8 @@ def bulkEncrypt():
         plsEncPath = os.path.join(PLS_DIR, filename + ".pls.enc")
 
         try:
-            lsb.LsbEncoding(inputPath, outputPath, plsPath, plsEncPath, encodedMessage, plsPassword)
+            source = manip.to_buffer(manipulation, inputPath) if manipulation else inputPath
+            lsb.LsbEncoding(source, outputPath, plsPath, plsEncPath, encodedMessage, plsPassword)
             print(f"Encoded: {filename} -> {outputPath}")
         except Exception as e:
             print(f"Failed to encode {filename}: {e}")
@@ -67,12 +80,15 @@ def bulkDecrypt():
 
     plsPassword = input("Enter the PLS password:\n")
     aesPassword = input("Enter the password:\n")
+    expected = input("Original message, to check decoded text against (Enter to skip):\n")
 
     print(f"\nDecrypting {len(stegoImages)} image(s) from '{OUTPUT_DIR}'...\n")
 
     process = psutil.Process()
     process.cpu_percent()
     totalTimeStart = t.perf_counter()
+
+    successes = 0
 
     for filename in stegoImages:
         stegoPath = os.path.join(OUTPUT_DIR, filename)
@@ -86,13 +102,19 @@ def bulkDecrypt():
         try:
             decodedText = lsb.LsbDecoding(stegoPath, plsEncPath, decryptedPlsPath, plsPassword)
             finalMessage = Cipher.decrypt(decodedText, aesPassword)
-            print(f"Decoded {filename}: {finalMessage}")
+            if expected and finalMessage != expected:
+                print(f"Decoded {filename} but message does not match: {finalMessage!r}")
+            else:
+                successes += 1
+                print(f"Decoded {filename}: {finalMessage}")
         except Exception as e:
             print(f"Failed to decode {filename}: {e}")
 
     totalTime = t.perf_counter() - totalTimeStart
     totalCpuPercent = process.cpu_percent()
-    print(f"\nTotal: time: {totalTime:.4f}s, cpu: {totalCpuPercent:.1f}%")
+    rate = 100 * successes / len(stegoImages)
+    print(f"\nSuccessfully decrypted: {successes}/{len(stegoImages)} ({rate:.1f}%)")
+    print(f"Total: time: {totalTime:.4f}s, cpu: {totalCpuPercent:.1f}%")
 
 
 def main():
