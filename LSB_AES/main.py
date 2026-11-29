@@ -80,12 +80,15 @@ def bulkDecrypt():
 
     plsPassword = input("Enter the PLS password:\n")
     aesPassword = input("Enter the password:\n")
+    expected = input("Original message, to check decoded text against (Enter to skip):\n")
 
     print(f"\nDecrypting {len(stegoImages)} image(s) from '{OUTPUT_DIR}'...\n")
 
     process = psutil.Process()
     process.cpu_percent()
     totalTimeStart = t.perf_counter()
+
+    successes = 0
 
     for filename in stegoImages:
         stegoPath = os.path.join(OUTPUT_DIR, filename)
@@ -99,13 +102,19 @@ def bulkDecrypt():
         try:
             decodedText = lsb.LsbDecoding(stegoPath, plsEncPath, decryptedPlsPath, plsPassword)
             finalMessage = Cipher.decrypt(decodedText, aesPassword)
-            print(f"Decoded {filename}: {finalMessage}")
+            if expected and finalMessage != expected:
+                print(f"Decoded {filename} but message does not match: {finalMessage!r}")
+            else:
+                successes += 1
+                print(f"Decoded {filename}: {finalMessage}")
         except Exception as e:
             print(f"Failed to decode {filename}: {e}")
 
     totalTime = t.perf_counter() - totalTimeStart
     totalCpuPercent = process.cpu_percent()
-    print(f"\nTotal: time: {totalTime:.4f}s, cpu: {totalCpuPercent:.1f}%")
+    rate = 100 * successes / len(stegoImages)
+    print(f"\nSuccessfully decrypted: {successes}/{len(stegoImages)} ({rate:.1f}%)")
+    print(f"Total: time: {totalTime:.4f}s, cpu: {totalCpuPercent:.1f}%")
 
 
 def main():
