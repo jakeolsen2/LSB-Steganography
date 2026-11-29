@@ -5,6 +5,7 @@ import psutil
 
 import LSB as lsb
 import AES as Cipher
+import Manipulate as manip
 
 INPUT_DIR = "input"
 OUTPUT_DIR = "output"
@@ -23,6 +24,16 @@ def listFiles(directory):
     )
 
 
+def chooseManipulation():
+    options = ["None"] + list(manip.MANIPULATIONS)
+    print("Choose a manipulation:")
+    for i, name in enumerate(options):
+        print(f"  {i}: {name}")
+    choice = input("Pick a number (Enter for None):\n").strip()
+    if choice.isdigit() and 0 < int(choice) < len(options):
+        return options[int(choice)]
+    return None
+
 def bulkEncrypt():
     images = listFiles(INPUT_DIR)
     if not images:
@@ -33,6 +44,7 @@ def bulkEncrypt():
     aesPassword = input("Password:\n")
     plsPassword = input("Insert password for PLS encryption:\n")
 
+    manipulation = chooseManipulation()
     encodedMessage = Cipher.encrypt(secretMessage, aesPassword)
 
     print(f"\nEncrypting {len(images)} image(s) from '{INPUT_DIR}'...\n")
@@ -48,7 +60,8 @@ def bulkEncrypt():
         plsEncPath = os.path.join(PLS_DIR, filename + ".pls.enc")
 
         try:
-            lsb.LsbEncoding(inputPath, outputPath, plsPath, plsEncPath, encodedMessage, plsPassword)
+            source = manip.to_buffer(manipulation, inputPath) if manipulation else inputPath
+            lsb.LsbEncoding(source, outputPath, plsPath, plsEncPath, encodedMessage, plsPassword)
             print(f"Encoded: {filename} -> {outputPath}")
         except Exception as e:
             print(f"Failed to encode {filename}: {e}")

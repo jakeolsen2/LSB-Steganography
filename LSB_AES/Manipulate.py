@@ -10,6 +10,7 @@ can list them later.
 Usage:
     python Manipulate.py <input image> <output image.png>
 """
+import io
 import sys
 
 from PIL import Image
@@ -64,6 +65,13 @@ def quadrant_ccw_undo(img):
 MANIPULATIONS = {
     "Quadrant swap (counterclockwise)": quadrant_ccw,
 }
+
+def to_buffer(name, in_path):
+    """Run a manipulation and return the result as an in-memory PNG."""
+    buf = io.BytesIO()
+    MANIPULATIONS[name](Image.open(in_path).convert("RGB")).save(buf, format="PNG")
+    buf.seek(0)
+    return buf
 
 
 def apply(name, in_path, out_path):
