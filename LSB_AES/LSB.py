@@ -26,7 +26,7 @@ def PLSgen(row, col, lenEncodedText):
 
 
 def LsbEncoding(imagePath, outputPath, plsPath, plsEncPath, encodedText, plsPassword):
-    img = Image.open(imagePath)
+    img = Image.open(imagePath).convert("RGB")
     [row, col] = img.size
 
     PLS = PLSgen(row, col, len(encodedText))
