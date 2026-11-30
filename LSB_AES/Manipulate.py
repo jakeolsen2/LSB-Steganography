@@ -16,49 +16,39 @@ import sys
 from PIL import Image
 
 
-def _even_size(img):
-    """Trim the last row/column if needed so the image splits into equal quadrants."""
-    width, height = img.size
-    return img.crop((0, 0, width - width % 2, height - height % 2))
+# where each quadrant's pixels come from: destination <- source
+_CCW = {"tl": "tr", "tr": "br", "bl": "tl", "br": "bl"}
+_CW = {"tl": "bl", "tr": "tl", "bl": "br", "br": "tr"}
 
 
-def _quadrants(img):
-    """Return (top_left, top_right, bottom_left, bottom_right) of an even-sized image."""
-    width, height = img.size
-    w, h = width // 2, height // 2
-    return (
-        img.crop((0, 0, w, h)),
-        img.crop((w, 0, width, h)),
-        img.crop((0, h, w, height)),
-        img.crop((w, h, width, height)),
-    )
-
-
-def _assemble(tl, tr, bl, br):
-    """Paste 4 equal-sized quadrants into one image."""
-    w, h = tl.size
-    out = Image.new(tl.mode, (w * 2, h * 2))
-    out.paste(tl, (0, 0))
-    out.paste(tr, (w, 0))
-    out.paste(bl, (0, h))
-    out.paste(br, (w, h))
+def _swap(img, order):
+    """
+    Move the 4 quadrants around according to order. The image keeps its exact
+    size: if a side is odd, the leftover last row/column just stays where it
+    is. That matters because the message is already hidden in the pixels, so
+    nothing can be trimmed or the pixel locations stop lining up.
+    """
+    out = img.copy()
+    w, h = img.width // 2, img.height // 2
+    boxes = {
+        "tl": (0, 0, w, h),
+        "tr": (w, 0, 2 * w, h),
+        "bl": (0, h, w, 2 * h),
+        "br": (w, h, 2 * w, 2 * h),
+    }
+    for dest, src in order.items():
+        out.paste(img.crop(boxes[src]), boxes[dest][:2])
     return out
 
 
 def quadrant_ccw(img):
-    """
-    Move each quadrant one spot counterclockwise:
-        top-left -> bottom-left -> bottom-right -> top-right -> top-left
-    """
-    tl, tr, bl, br = _quadrants(_even_size(img))
-    # new top-left gets old top-right, new top-right gets old bottom-right, etc.
-    return _assemble(tl=tr, tr=br, bl=tl, br=bl)
+    """Move each quadrant one spot counterclockwise (TL -> BL -> BR -> TR -> TL)."""
+    return _swap(img, _CCW)
 
 
-def quadrant_ccw_undo(img):
-    """Reverse quadrant_ccw (move each quadrant one spot clockwise)."""
-    tl, tr, bl, br = _quadrants(_even_size(img))
-    return _assemble(tl=bl, tr=tl, bl=br, br=tr)
+def quadrant_cw(img):
+    """Move each quadrant one spot clockwise. Also undoes quadrant_ccw."""
+    return _swap(img, _CW)
 
 
 # name shown in the menu/dropdown -> function
@@ -66,17 +56,33 @@ MANIPULATIONS = {
     "Quadrant swap (counterclockwise)": quadrant_ccw,
 }
 
-def to_buffer(name, in_path):
-    """Run a manipulation and return the result as an in-memory PNG."""
+# how to reverse each manipulation before decoding
+UNDO = {
+    "Quadrant swap (counterclockwise)": quadrant_cw,
+}
+
+
+def apply_in_place(name, path):
+    """Run a manipulation on an already-encoded image and overwrite it."""
+    img = Image.open(path)
+    MANIPULATIONS[name](img).save(path)
+
+
+def undo_to_buffer(name, path):
+    """
+    Reverse a manipulation and return the result as an in-memory PNG, so
+    LsbDecoding reads the pixels back in their original spots. The file in
+    output/ isn't changed.
+    """
     buf = io.BytesIO()
-    MANIPULATIONS[name](Image.open(in_path).convert("RGB")).save(buf, format="PNG")
+    UNDO[name](Image.open(path)).save(buf, format="PNG")
     buf.seek(0)
     return buf
 
 
 def apply(name, in_path, out_path):
     """Load an image, run the named manipulation, save the result."""
-    img = Image.open(in_path).convert("RGB")
+    img = Image.open(in_path)
     result = MANIPULATIONS[name](img)
     result.save(out_path)  # use .png, JPEG compression would mess up the LSBs later
     return result

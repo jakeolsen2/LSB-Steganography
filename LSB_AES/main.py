@@ -60,8 +60,9 @@ def bulkEncrypt():
         plsEncPath = os.path.join(PLS_DIR, filename + ".pls.enc")
 
         try:
-            source = manip.to_buffer(manipulation, inputPath) if manipulation else inputPath
-            lsb.LsbEncoding(source, outputPath, plsPath, plsEncPath, encodedMessage, plsPassword)
+            lsb.LsbEncoding(inputPath, outputPath, plsPath, plsEncPath, encodedMessage, plsPassword)
+            if manipulation:
+                manip.apply_in_place(manipulation, outputPath)
             print(f"Encoded: {filename} -> {outputPath}")
         except Exception as e:
             print(f"Failed to encode {filename}: {e}")
@@ -80,6 +81,7 @@ def bulkDecrypt():
 
     plsPassword = input("Enter the PLS password:\n")
     aesPassword = input("Enter the password:\n")
+    manipulation = chooseManipulation()
 
     print(f"\nDecrypting {len(stegoImages)} image(s) from '{OUTPUT_DIR}'...\n")
 
@@ -97,7 +99,9 @@ def bulkDecrypt():
             continue
 
         try:
-            decodedText = lsb.LsbDecoding(stegoPath, plsEncPath, decryptedPlsPath, plsPassword)
+            
+            source = manip.undo_to_buffer(manipulation, stegoPath) if manipulation else stegoPath
+            decodedText = lsb.LsbDecoding(source, plsEncPath, decryptedPlsPath, plsPassword)
             finalMessage = Cipher.decrypt(decodedText, aesPassword)
             print(f"Decoded {filename}: {finalMessage}")
         except Exception as e:
