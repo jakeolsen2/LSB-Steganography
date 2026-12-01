@@ -1,3 +1,4 @@
+import random
 import sys
 
 from PIL import Image
@@ -32,9 +33,16 @@ def quadrant_ccw(img):
 def quadrant_cw(img):
     return _swap(img, _CW)
 
+def random_hue(img):
+    shift = random.randint(1, 255)
+    h, s, v = img.convert("RGB").convert("HSV").split()
+    h = h.point(lambda x: (x + shift) % 256)
+    print(f"  hue shifted by {shift * 360 // 256} degrees")
+    return Image.merge("HSV", (h, s, v)).convert("RGB")
 
 MANIPULATIONS = {
     "Quadrant swap (counterclockwise)": quadrant_ccw,
+    "Random hue shift": random_hue,
 }
 
 
