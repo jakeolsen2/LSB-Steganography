@@ -1,33 +1,38 @@
-"""
-Manipulate.py - automated image manipulations for preparing cover images.
-
-Right now there's one manipulation: split the image into 4 quadrants and
-move each one counterclockwise into a new image (what we were doing by hand
-in Photopea). Each manipulation is a function that takes a PIL image and
-returns a new one, and gets registered in MANIPULATIONS so a dropdown/menu
-can list them later.
-
-Usage:
-    python Manipulate.py <input image> <output image.png>
-"""
+import hashlib
 import io
+import os
 import sys
+
+import numpy as np
 
 from PIL import Image
 
+import PLShandler as plsh
 
-# where each quadrant's pixels come from: destination <- source
+
 _CCW = {"tl": "tr", "tr": "br", "bl": "tl", "br": "bl"}
 _CW = {"tl": "bl", "tr": "tl", "bl": "br", "br": "tr"}
 
+def _boxes(width, height):
+    w, h = width // 2, height // 2
+    return {
+        "tl": (0, 0, w, h),
+        "tr": (w, 0, 2 * w, h),
+        "bl": (0, h, w, 2 * h),
+        "br": (w, h, 2 * w, 2 * h),
+    }
+
+
+def _move_point(x, y, order, width, height):
+    boxes = _boxes(width, height)
+    for dest, src in order.items():
+        sx0, sy0, sx1, sy1 = boxes[src]
+        if sx0 <= x < sx1 and sy0 <= y < sy1:
+            dx0, dy0 = boxes[dest][:2]
+            return x - sx0 + dx0, y - sy0 + dy0
+    return x, y
 
 def _swap(img, order):
-    """
-    Move the 4 quadrants around according to order. The image keeps its exact
-    size: if a side is odd, the leftover last row/column just stays where it
-    is. That matters because the message is already hidden in the pixels, so
-    nothing can be trimmed or the pixel locations stop lining up.
-    """
     out = img.copy()
     w, h = img.width // 2, img.height // 2
     boxes = {
@@ -51,12 +56,14 @@ def quadrant_cw(img):
     return _swap(img, _CW)
 
 
-# name shown in the menu/dropdown -> function
 MANIPULATIONS = {
     "Quadrant swap (counterclockwise)": quadrant_ccw,
 }
 
-# how to reverse each manipulation before decoding
+_ORDERS = {
+    "Quadrant swap (counterclockwise)": _CCW,
+}
+
 UNDO = {
     "Quadrant swap (counterclockwise)": quadrant_cw,
 }
@@ -79,6 +86,26 @@ def undo_to_buffer(name, path):
     buf.seek(0)
     return buf
 
+def apply_after_encoding(name, stego_path, pls_enc_path, pls_password):
+    img = Image.open(stego_path)
+    width, height = img.size
+    MANIPULATIONS[name](img).save(stego_path)
+
+    key = hashlib.sha256(pls_password.encode()).digest()
+    pls_path = pls_enc_path[:-len(".enc")]
+    plsh.decrypt_file(key, pls_enc_path, pls_path)
+    pls = np.genfromtxt(pls_path, delimiter="\t").astype(int).reshape(-1)
+
+    # LSB.py numbers pixels as x * height + y
+    order = _ORDERS[name]
+    new_pls = []
+    for p in pls:
+        x, y = _move_point(p // height, p % height, order, width, height)
+        new_pls.append(x * height + y)
+
+    np.savetxt(pls_path, np.array(new_pls), delimiter="\t")
+    plsh.encrypt_file(key, pls_path, pls_enc_path)
+    os.remove(pls_path)
 
 def apply(name, in_path, out_path):
     """Load an image, run the named manipulation, save the result."""
