@@ -40,9 +40,20 @@ def random_hue(img):
     print(f"  hue shifted by {shift * 360 // 256} degrees")
     return Image.merge("HSV", (h, s, v)).convert("RGB")
 
+def random_pixel_deletion(img, percent=5):
+    out = img.convert("RGB")
+    pixels = out.load()
+    total = out.width * out.height
+    count = total * percent // 100
+    for p in random.sample(range(total), count):
+        pixels[p % out.width, p // out.width] = (0, 0, 0)
+    print(f"  deleted {count} of {total} pixels ({percent}%)")
+    return out
+
 MANIPULATIONS = {
     "Quadrant swap (counterclockwise)": quadrant_ccw,
     "Random hue shift": random_hue,
+    "Random pixel deletion": random_pixel_deletion,
 }
 
 
