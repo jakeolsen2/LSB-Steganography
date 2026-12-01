@@ -1,12 +1,6 @@
-import hashlib
-import os
 import sys
 
-import numpy as np
-
 from PIL import Image
-
-import PLShandler as plsh
 
 
 _CCW = {"tl": "tr", "tr": "br", "bl": "tl", "br": "bl"}
@@ -21,16 +15,6 @@ def _boxes(width, height):
         "bl": (0, h, w, 2 * h),
         "br": (w, h, 2 * w, 2 * h),
     }
-
-
-def _move_point(x, y, order, width, height):
-    boxes = _boxes(width, height)
-    for dest, src in order.items():
-        sx0, sy0, sx1, sy1 = boxes[src]
-        if sx0 <= x < sx1 and sy0 <= y < sy1:
-            dx0, dy0 = boxes[dest][:2]
-            return x - sx0 + dx0, y - sy0 + dy0
-    return x, y
 
 
 def _swap(img, order):
@@ -53,31 +37,10 @@ MANIPULATIONS = {
     "Quadrant swap (counterclockwise)": quadrant_ccw,
 }
 
-_ORDERS = {
-    "Quadrant swap (counterclockwise)": _CCW,
-}
 
-
-def apply_after_encoding(name, stego_path, pls_enc_path, pls_password):
-    img = Image.open(stego_path)
-    width, height = img.size
-    MANIPULATIONS[name](img).save(stego_path)
-
-    key = hashlib.sha256(pls_password.encode()).digest()
-    pls_path = pls_enc_path[:-len(".enc")]
-    plsh.decrypt_file(key, pls_enc_path, pls_path)
-    pls = np.genfromtxt(pls_path, delimiter="\t").astype(int).reshape(-1)
-
-    # LSB.py numbers pixels as x * height + y
-    order = _ORDERS[name]
-    new_pls = []
-    for p in pls:
-        x, y = _move_point(p // height, p % height, order, width, height)
-        new_pls.append(x * height + y)
-
-    np.savetxt(pls_path, np.array(new_pls), delimiter="\t")
-    plsh.encrypt_file(key, pls_path, pls_enc_path)
-    os.remove(pls_path)
+def apply_in_place(name, path):
+    img = Image.open(path)
+    MANIPULATIONS[name](img).save(path)
 
 
 def apply(name, in_path, out_path):

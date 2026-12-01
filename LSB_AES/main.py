@@ -63,7 +63,7 @@ def bulkEncrypt():
         try:
             lsb.LsbEncoding(inputPath, outputPath, plsPath, plsEncPath, encodedMessage, plsPassword)
             if manipulation:
-                manip.apply_after_encoding(manipulation, outputPath, plsEncPath, plsPassword)
+                manip.apply_in_place(manipulation, outputPath)
             print(f"Encoded: {filename} -> {outputPath}")
         except Exception as e:
             print(f"Failed to encode {filename}: {e}")
