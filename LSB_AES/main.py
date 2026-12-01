@@ -34,6 +34,7 @@ def chooseManipulation():
         return options[int(choice)]
     return None
 
+
 def bulkEncrypt():
     images = listFiles(INPUT_DIR)
     if not images:
@@ -61,13 +62,8 @@ def bulkEncrypt():
 
         try:
             lsb.LsbEncoding(inputPath, outputPath, plsPath, plsEncPath, encodedMessage, plsPassword)
-            manipPath = os.path.join(PLS_DIR, filename + ".manip")
             if manipulation:
-                manip.apply_in_place(manipulation, outputPath)
-                with open(manipPath, "w") as f:
-                    f.write(manipulation)
-            elif os.path.exists(manipPath):
-                os.remove(manipPath)
+                manip.apply_after_encoding(manipulation, outputPath, plsEncPath, plsPassword)
             print(f"Encoded: {filename} -> {outputPath}")
         except Exception as e:
             print(f"Failed to encode {filename}: {e}")
@@ -105,15 +101,8 @@ def bulkDecrypt():
             print(f"Skipping {filename}: no matching PLS file found.")
             continue
 
-        manipPath = os.path.join(PLS_DIR, filename + ".manip")
-        manipulation = None
-        if os.path.exists(manipPath):
-            with open(manipPath) as f:
-                manipulation = f.read().strip()
         try:
-            
-            source = manip.undo_to_buffer(manipulation, stegoPath) if manipulation else stegoPath
-            decodedText = lsb.LsbDecoding(source, plsEncPath, decryptedPlsPath, plsPassword)
+            decodedText = lsb.LsbDecoding(stegoPath, plsEncPath, decryptedPlsPath, plsPassword)
             finalMessage = Cipher.decrypt(decodedText, aesPassword)
             if expected and finalMessage != expected:
                 print(f"Decoded {filename} but message does not match: {finalMessage!r}")

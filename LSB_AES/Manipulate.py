@@ -1,5 +1,4 @@
 import hashlib
-import io
 import os
 import sys
 
@@ -12,6 +11,7 @@ import PLShandler as plsh
 
 _CCW = {"tl": "tr", "tr": "br", "bl": "tl", "br": "bl"}
 _CW = {"tl": "bl", "tr": "tl", "bl": "br", "br": "tr"}
+
 
 def _boxes(width, height):
     w, h = width // 2, height // 2
@@ -32,27 +32,20 @@ def _move_point(x, y, order, width, height):
             return x - sx0 + dx0, y - sy0 + dy0
     return x, y
 
+
 def _swap(img, order):
     out = img.copy()
-    w, h = img.width // 2, img.height // 2
-    boxes = {
-        "tl": (0, 0, w, h),
-        "tr": (w, 0, 2 * w, h),
-        "bl": (0, h, w, 2 * h),
-        "br": (w, h, 2 * w, 2 * h),
-    }
+    boxes = _boxes(img.width, img.height)
     for dest, src in order.items():
         out.paste(img.crop(boxes[src]), boxes[dest][:2])
     return out
 
 
 def quadrant_ccw(img):
-    """Move each quadrant one spot counterclockwise (TL -> BL -> BR -> TR -> TL)."""
     return _swap(img, _CCW)
 
 
 def quadrant_cw(img):
-    """Move each quadrant one spot clockwise. Also undoes quadrant_ccw."""
     return _swap(img, _CW)
 
 
@@ -64,27 +57,6 @@ _ORDERS = {
     "Quadrant swap (counterclockwise)": _CCW,
 }
 
-UNDO = {
-    "Quadrant swap (counterclockwise)": quadrant_cw,
-}
-
-
-def apply_in_place(name, path):
-    """Run a manipulation on an already-encoded image and overwrite it."""
-    img = Image.open(path)
-    MANIPULATIONS[name](img).save(path)
-
-
-def undo_to_buffer(name, path):
-    """
-    Reverse a manipulation and return the result as an in-memory PNG, so
-    LsbDecoding reads the pixels back in their original spots. The file in
-    output/ isn't changed.
-    """
-    buf = io.BytesIO()
-    UNDO[name](Image.open(path)).save(buf, format="PNG")
-    buf.seek(0)
-    return buf
 
 def apply_after_encoding(name, stego_path, pls_enc_path, pls_password):
     img = Image.open(stego_path)
@@ -107,11 +79,11 @@ def apply_after_encoding(name, stego_path, pls_enc_path, pls_password):
     plsh.encrypt_file(key, pls_path, pls_enc_path)
     os.remove(pls_path)
 
+
 def apply(name, in_path, out_path):
-    """Load an image, run the named manipulation, save the result."""
     img = Image.open(in_path)
     result = MANIPULATIONS[name](img)
-    result.save(out_path)  # use .png, JPEG compression would mess up the LSBs later
+    result.save(out_path)
     return result
 
 
