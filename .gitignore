@@ -7,8 +7,6 @@ venv/
 #.gitkeep is to keep empty folders for whenever code is cloned to new PC's
 #We dont want to commit the actual images but we do want to keep .gitkeep, hence the !
 #Keeping that file in the folder is harmless, can be deleted if desired
-LSB_AES/input/*
-!LSB_AES/input/.gitkeep
 LSB_AES/output/*
 !LSB_AES/output/.gitkeep
 LSB_AES/PLS files/*
